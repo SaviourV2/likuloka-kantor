@@ -6,6 +6,7 @@
 // unless clearly shared. Both see everything; Bitcoin, investments and the portfolio are Kevin's only.
 import { getSetting, now, setSetting, witaDate } from '../common.js';
 import { addBtc, addTx, deleteBtc, deleteTx, ensureSchema, MEMBERS, ownerLabel, PERIOD_ID, posWithSpend, rp, savePos, saveInvest } from './db.js';
+import { KEYBOARD, KEYBOARD_COMMANDS, menuMessage, sectionMessage } from './menu.js';
 import { parseMessage } from './parse.js';
 import { budgetWarnings, dailyRecap, esc, portfolio, posLine, tanggal, textBtcFrom, textIhsgFrom, textInvestFrom, textMonth, textPortoFrom, textPos, textToday, textTotals, textWeek } from './report.js';
 
@@ -40,23 +41,21 @@ const saveState = (env, s) => setSetting(env, KEY, s);
 const memberOf = (s, userId) => Object.keys(MEMBERS).find(k => s.chats[k] && String(s.chats[k].user_id ?? s.chats[k].id) === String(userId));
 
 const COMMANDS = [
-  ['hari', 'Pengeluaran hari ini'], ['minggu', 'Pengeluaran minggu ini'], ['bulan', 'Pengeluaran bulan ini'],
-  ['pos', 'Pos & sisa budget'], ['btc', 'Harga Bitcoin (dan portofolio Kevin)'], ['ihsg', 'IHSG hari ini'],
-  ['bunga', 'Bunga investasi hari ini (Kevin)'], ['porto', 'Total portofolio (Kevin)'], ['batal', 'Hapus catatan terakhirku'],
-  ['rekap', 'Rekap lengkap sekarang'], ['bantuan', 'Cara pakai'],
+  ['menu', 'Menu: apa saja yang bisa dicatat'], ['hari', 'Pengeluaran hari ini'], ['minggu', 'Pengeluaran minggu ini'],
+  ['bulan', 'Pengeluaran bulan ini'], ['pos', 'Pos & sisa budget'], ['btc', 'Harga Bitcoin (dan portofolio Kevin)'],
+  ['ihsg', 'IHSG hari ini'], ['bunga', 'Bunga investasi hari ini (Kevin)'], ['porto', 'Total portofolio (Kevin)'],
+  ['batal', 'Hapus catatan terakhirku'], ['rekap', 'Rekap lengkap sekarang'],
 ];
-const help = who => `👛 <b>Dompet Kevin & Mey</b>
-Kirim saja:
-• Teks: "makan siang 45rb", "gojek 23k kemarin", "gaji masuk 15jt"
-• Screenshot struk, mutasi bank, riwayat GoPay/OVO, atau PDF e-statement (boleh banyak transaksi sekaligus)
-• Bersama atau sendiri: di <b>grup</b> otomatis masuk pos 👥 Bersama; di <b>chat pribadi</b> masuk pos sendiri, kecuali ditulis "bersama" / "berdua" (mis. "belanja dapur berdua 320rb").
-• Pos: "buat pos Kopi harian budget 50rb", "buat pos Belanja dapur bersama mingguan 1jt"
-• Tanya: "minggu ini habis berapa?"${who === 'kevin' || who === 'group' ? `
-• Kevin saja: Bitcoin ("beli btc 0,002 seharga 3,1jt") dan investasi ("deposito BCA 50jt 4,5% 6 bulan mulai 1 nov")` : ''}
+// Bump when COMMANDS changes: the next update re-sends the list to Telegram, no need to re-install the webhook.
+const COMMANDS_VERSION = 2;
+const setCommands = env => tg(env, 'setMyCommands', { commands: COMMANDS.map(([command, description]) => ({ command, description })) });
 
-Setiap catatan punya tombol 🗑 hapus dan 🏷 ganti pos.
-Perintah: ${COMMANDS.map(c => '/' + c[0]).join(' ')}
-Rekap otomatis tiap malam 21:00 WITA di chat pribadi.`;
+/** Sends the menu; in a private chat it also puts the small keyboard (Menu, Hari ini …) under the text box. */
+async function sendMenu(env, chatId, who, where) {
+  const m = menuMessage(who);
+  if (where !== 'group') await send(env, chatId, '📋 Tombol Menu dan laporan harian ada di bawah kotak ketik.', { reply_markup: KEYBOARD }).catch(() => {});
+  return send(env, chatId, m.text, { reply_markup: m.reply_markup });
+}
 
 /** From /dompet: point the bot's webhook here, set the command menu and, unless `who` is null, make a pairing code
  *  (15 minutes) for Kevin's chat, Mey's chat or the shared group. */
@@ -66,8 +65,9 @@ export async function setupBot(env, origin, who = 'kevin') {
   const me = await tg(env, 'getMe');
   const url = (env.DOMPET_WEBHOOK_BASE || origin).replace(/\/$/, '') + WEBHOOK_PATH;
   await tg(env, 'setWebhook', { url, secret_token: await webhookSecret(env), allowed_updates: ['message', 'callback_query'], drop_pending_updates: true, max_connections: 1 });
-  await tg(env, 'setMyCommands', { commands: COMMANDS.map(([command, description]) => ({ command, description })) });
+  await setCommands(env);
   const s = await tgState(env);
+  s.commands_version = COMMANDS_VERSION;
   s.bot = { username: me.username, name: me.first_name, reads_groups: !!me.can_read_all_group_messages };
   if (who) s.pair = { who, code: String(100000 + (crypto.getRandomValues(new Uint32Array(1))[0] % 900000)), until: new Date(Date.now() + 15 * 60e3).toISOString() };
   s.webhook_url = url;
@@ -98,6 +98,9 @@ export async function unpair(env, who) {
 }
 export async function setRecap(env, on) { const s = await tgState(env); s.recap = !!on; await saveState(env, s); }
 
+// Telegram HTML needs a bare "&" written as &amp; ("Kevin & Mey", "Pos & budget"); entities already written stay.
+const htmlSafe = t => String(t).replace(/&(?!(?:amp|lt|gt|quot|#\d+|#x[0-9a-fA-F]+);)/g, '&amp;');
+
 export async function send(env, chatId, text, extra = {}) {
   const parts = [];
   let rest = text;
@@ -105,7 +108,7 @@ export async function send(env, chatId, text, extra = {}) {
   parts.push(rest);
   let last;
   for (let i = 0; i < parts.length; i++)
-    last = await tg(env, 'sendMessage', { chat_id: chatId, text: parts[i], parse_mode: 'HTML', link_preview_options: { is_disabled: true }, ...(i === parts.length - 1 ? extra : {}) });
+    last = await tg(env, 'sendMessage', { chat_id: chatId, text: htmlSafe(parts[i]), parse_mode: 'HTML', link_preview_options: { is_disabled: true }, ...(i === parts.length - 1 ? extra : {}) });
   return last;
 }
 
@@ -173,7 +176,8 @@ async function handleUpdate(env, u) {
     const hi = who === 'group' ? '✅ Grup ini tersambung sebagai grup bersama Kevin & Mey. Pengeluaran yang dikirim di sini masuk pos 👥 Bersama.'
       : `✅ Dompet tersambung untuk ${MEMBERS[who]}.`;
     const groupNote = who === 'group' && !s.bot?.reads_groups ? '\n\n⚠️ Bot belum bisa membaca pesan biasa di grup. Di @BotFather: /setprivacy → pilih bot → Disable, lalu keluarkan dan masukkan lagi bot ke grup.' : '';
-    return send(env, chat.id, `${hi}${groupNote}\n\n${help(who)}`);
+    await send(env, chat.id, `${hi}${groupNote}\nKetik /menu kapan saja untuk melihat apa saja yang bisa dicatat.`);
+    return sendMenu(env, chat.id, who === 'group' ? 'group' : who, isGroup ? 'group' : 'private');
   }
 
   // Who is talking, and is this a paired chat?
@@ -183,16 +187,18 @@ async function handleUpdate(env, u) {
     if (!isGroup && msg) await send(env, chat.id, 'Bot ini pribadi untuk Kevin & Mey. Sambungkan dari halaman Dompet di Kantor.');
     return; // an unpaired group, or someone else in the group: stay silent
   }
-  s.seen = [...(s.seen || []), u.update_id].slice(-50); await saveState(env, s);
+  s.seen = [...(s.seen || []), u.update_id].slice(-50);
+  if (s.commands_version !== COMMANDS_VERSION) { await setCommands(env).catch(e => console.error('dompet commands', e)); s.commands_version = COMMANDS_VERSION; }
+  await saveState(env, s);
   const ctx = { chatId: chat.id, member, where: isGroup ? 'group' : 'private' };
   if (cb) return handleCallback(env, cb, ctx);
   if (!msg) return;
 
-  const cmd = text.match(/^\/([a-z_]+)(?:@\w+)?/i)?.[1]?.toLowerCase();
+  const cmd = KEYBOARD_COMMANDS[text] || text.match(/^\/([a-z_]+)(?:@\w+)?/i)?.[1]?.toLowerCase();
   if (cmd) return command(env, ctx, cmd);
 
   const fileId = msg.photo?.length ? msg.photo.at(-1).file_id : msg.document && /^(image\/|application\/pdf)/.test(msg.document.mime_type || '') ? msg.document.file_id : null;
-  if (!text && !fileId) return isGroup ? null : send(env, chat.id, 'Kirim teks, screenshot, atau PDF. /bantuan untuk contoh.');
+  if (!text && !fileId) return isGroup ? null : send(env, chat.id, 'Kirim teks, screenshot, atau PDF. /menu untuk contoh.');
   if (isGroup && !fileId && !looksLikeMoney(text, s.bot?.username)) return;
   if (msg.document && msg.document.file_size > 15e6) return send(env, chat.id, 'File terlalu besar (maks 15 MB). Kirim per halaman atau sebagai foto.');
   await tg(env, 'sendChatAction', { chat_id: chat.id, action: 'typing' }).catch(() => {});
@@ -270,7 +276,7 @@ async function record(env, s, ctx, msg, text, fileId) {
   if (out.query && out.query !== 'none') { const q = await queryText(env, out.query, member); if (q) L.push(...(L.length ? [''] : []), q); }
   if (!L.length) {
     if (where === 'group') return; // ordinary chat in the group: stay quiet
-    L.push('Tidak ada yang bisa dicatat dari pesan ini. /bantuan untuk contoh.');
+    L.push('Tidak ada yang bisa dicatat dari pesan ini. /menu untuk contoh.');
   }
   // Telegram allows up to 100 buttons; long statements keep the first 30 rows of buttons.
   await send(env, chatId, L.join('\n'), buttons.length ? { reply_markup: { inline_keyboard: buttons.slice(0, 30) } } : {});
@@ -289,7 +295,7 @@ async function queryText(env, q, member) {
   if (q === 'week') return textWeek(env, today);
   if (q === 'month') return textMonth(env, today);
   if (q === 'pos') return textPos(env, today);
-  if (q === 'help') return help(member);
+  if (q === 'help') return 'Ketik /menu untuk melihat semua yang bisa dicatat dan perintahnya.';
   if ((q === 'invest' || q === 'porto') && member !== 'kevin') return 'ℹ️ Investasi dan portofolio hanya untuk Kevin.';
   const p = await portfolio(env, today);
   if (q === 'btc') return textBtcFrom(p, { holdings: member === 'kevin' });
@@ -302,7 +308,8 @@ async function queryText(env, q, member) {
 async function command(env, ctx, cmd) {
   const { chatId, member } = ctx;
   const map = { hari: 'today', today: 'today', minggu: 'week', bulan: 'month', pos: 'pos', btc: 'btc', bitcoin: 'btc', ihsg: 'ihsg',
-    bunga: 'invest', invest: 'invest', investasi: 'invest', porto: 'porto', portofolio: 'porto', bantuan: 'help', help: 'help', start: 'help' };
+    bunga: 'invest', invest: 'invest', investasi: 'invest', porto: 'porto', portofolio: 'porto' };
+  if (['menu', 'start', 'bantuan', 'help'].includes(cmd)) return sendMenu(env, chatId, ctx.where === 'group' ? 'group' : member, ctx.where);
   if (cmd === 'rekap') return send(env, chatId, await dailyRecap(env, witaDate(), member));
   if (cmd === 'batal') {
     const s = await tgState(env), b = s.last_batch[member];
@@ -312,7 +319,7 @@ async function command(env, ctx, cmd) {
     return send(env, chatId, `↩️ ${b.items.length} catatan terakhir ${MEMBERS[member]} dihapus.\n${await textTotals(env)}`);
   }
   const q = map[cmd];
-  return send(env, chatId, q ? await queryText(env, q, member) : 'Perintah tidak dikenal. /bantuan');
+  return send(env, chatId, q ? await queryText(env, q, member) : 'Perintah tidak dikenal. /menu');
 }
 
 async function removeItem(env, t, id) {
@@ -321,11 +328,23 @@ async function removeItem(env, t, id) {
   if (t === 'inv') return env.DB.prepare('DELETE FROM dompet_invest WHERE id = ?').bind(Number(id)).run();
 }
 
-/** Buttons under a record: d:<t>:<id> delete, p:<tx> choose a pos, s:<tx>:<pos> set it, x close the chooser. */
-async function handleCallback(env, cb, { chatId, member }) {
+/** Buttons: d:<t>:<id> delete, p:<tx> choose a pos, s:<tx>:<pos> set it, x close the chooser,
+ *  m:<section> menu section (m:home the overview), q:<query> a report from the menu. */
+async function handleCallback(env, cb, { chatId, member, where }) {
   const [a, b, c] = String(cb.data || '').split(':');
   const msgId = cb.message.message_id;
   const answer = text => tg(env, 'answerCallbackQuery', { callback_query_id: cb.id, ...(text ? { text } : {}) }).catch(() => {});
+  if (a === 'm') {
+    const m = b === 'home' ? menuMessage(where === 'group' ? 'group' : member) : sectionMessage(b, member);
+    await answer();
+    if (!m) return;
+    return tg(env, 'editMessageText', { chat_id: chatId, message_id: msgId, text: htmlSafe(m.text), parse_mode: 'HTML', reply_markup: m.reply_markup, link_preview_options: { is_disabled: true } })
+      .catch(e => { if (!/not modified/i.test(e.message)) throw e; });
+  }
+  if (a === 'q') {
+    await answer();
+    return command(env, { chatId, member, where }, b === 'rekap' ? 'rekap' : { today: 'hari', week: 'minggu', month: 'bulan', pos: 'pos', btc: 'btc', ihsg: 'ihsg' }[b] || 'menu');
+  }
   if (a === 'd') {
     if ((b === 'btc' || b === 'inv') && member !== 'kevin') return answer('Hanya Kevin');
     await removeItem(env, b, c);

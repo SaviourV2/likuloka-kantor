@@ -47,8 +47,12 @@ Mey's coffee goes to "Kopi & jajan Mey" if "Kopi & jajan" is Kevin's. Evening re
    photo, a question word or @bot) go to Claude; ordinary chat is ignored.
 
 **How it works**
-- `src/dompet/telegram.js`: webhook `/tele/dompet`, pairing, commands (`/hari /minggu /bulan /pos /btc /ihsg /bunga
-  /porto /batal /rekap /bantuan`), 🗑 / 🏷 buttons under every record, evening recap.
+- `src/dompet/telegram.js`: webhook `/tele/dompet`, pairing, commands (`/menu /hari /minggu /bulan /pos /btc /ihsg
+  /bunga /porto /batal /rekap`), 🗑 / 🏷 buttons under every record, evening recap. Telegram's command list is re-sent
+  by itself when `COMMANDS_VERSION` changes. Text goes out as Telegram HTML; `send` escapes bare `&`.
+- `src/dompet/menu.js`: `/menu` (also /start, /bantuan): what can be sent (text, photos and files, shared or own,
+  pos and budgets, reports, Bitcoin and investments, corrections) with a button per section and quick report buttons,
+  plus a small keyboard (Menu, Hari ini, Minggu ini, Bulan ini) under the text box in private chats.
 - `src/dompet/parse.js`: Claude reads text, photos, image files and PDF statements into expenses / income / BTC trades
   / investments / pos changes (structured output). The low-cost model reads first (more effort for images and PDFs);
   a decline, cut-off or unreadable answer is retried once on the stronger backup model (constants at the top). Screenshots are not stored; the Telegram file id is, and
