@@ -2,8 +2,8 @@
 // bot, because a webhook bot cannot also be read with getUpdates). Telegram posts updates to /tele/dompet; the request
 // must carry the secret header set at setWebhook. Three chats can be paired with one-time codes from /dompet:
 // Kevin's private chat, Mey's private chat and their shared group (Kevin, Mey and the bot). Anyone else is ignored.
-// In the group, spending is shared ('bersama') unless clearly personal; in a private chat it is the sender's own
-// unless clearly shared. Both see everything; Bitcoin, investments and the portfolio are Kevin's only.
+// In the group and in a private chat alike, spending is the sender's own unless clearly shared ('bersama'): the group
+// is only where both record. Both see everything; Bitcoin, investments and the portfolio are Kevin's only.
 import { getSetting, now, setSetting, witaDate } from '../common.js';
 import { addBtc, addTx, deleteBtc, deleteTx, ensureSchema, MEMBERS, ownerLabel, PERIOD_ID, posWithSpend, rp, savePos, saveInvest } from './db.js';
 import { KEYBOARD, KEYBOARD_COMMANDS, menuMessage, sectionMessage } from './menu.js';
@@ -77,7 +77,7 @@ export async function setupBot(env, origin, who = 'kevin') {
 }
 
 /** What /dompet shows about the bot: paired chats, webhook health (Access blocking it shows here), pairing code,
- *  and whether the bot can read ordinary group messages (BotFather's Group Privacy must be off for the group). */
+ *  and whether the bot can read ordinary group messages (Group Privacy off in BotFather, or the bot is a group admin). */
 export async function status(env) {
   const s = await tgState(env);
   const out = { token: !!env.DOMPET_BOT_TOKEN, claude: !!env.ANTHROPIC_API_KEY, bot: s.bot || null, chats: s.chats, recap: s.recap !== false,
@@ -85,7 +85,10 @@ export async function status(env) {
   if (env.DOMPET_BOT_TOKEN && s.bot) {
     try {
       const [w, me] = await Promise.all([tg(env, 'getWebhookInfo'), tg(env, 'getMe')]);
-      out.bot = { ...s.bot, reads_groups: !!me.can_read_all_group_messages };
+      let reads = !!me.can_read_all_group_messages;
+      // An admin bot gets every group message even with Group Privacy on.
+      if (!reads && s.chats.group) reads = await tg(env, 'getChatMember', { chat_id: s.chats.group.id, user_id: me.id }).then(m => m.status === 'administrator').catch(() => false);
+      out.bot = { ...s.bot, reads_groups: reads };
       out.webhook = { url: w.url, pending: w.pending_update_count, error: w.last_error_message || null, error_at: w.last_error_date ? new Date(w.last_error_date * 1000).toISOString() : null };
     } catch (e) { out.webhook = { error: e.message }; }
   }
@@ -173,9 +176,9 @@ async function handleUpdate(env, u) {
     s.chats[who] = isGroup ? { id: chat.id, title: chat.title || 'Grup', at: now() }
       : { id: chat.id, user_id: from.id, name: [from.first_name, from.last_name].filter(Boolean).join(' '), username: from.username || null, at: now() };
     delete s.pair; s.seen = [...(s.seen || []), u.update_id].slice(-50); await saveState(env, s);
-    const hi = who === 'group' ? '✅ Grup ini tersambung sebagai grup bersama Kevin & Mey. Pengeluaran yang dikirim di sini masuk pos 👥 Bersama.'
+    const hi = who === 'group' ? '✅ Grup ini tersambung sebagai grup Kevin & Mey. Pengeluaran yang dikirim di sini masuk pos pengirimnya, kecuali untuk berdua (ditulis "bersama" / "berdua", atau kebutuhan rumah) → pos 👥 Bersama.'
       : `✅ Dompet tersambung untuk ${MEMBERS[who]}.`;
-    const groupNote = who === 'group' && !s.bot?.reads_groups ? '\n\n⚠️ Bot belum bisa membaca pesan biasa di grup. Di @BotFather: /setprivacy → pilih bot → Disable, lalu keluarkan dan masukkan lagi bot ke grup.' : '';
+    const groupNote = who === 'group' && !s.bot?.reads_groups ? '\n\n⚠️ Kalau bot belum membalas pesan biasa di grup: jadikan bot admin grup (Edit → Administrators → Add Admin; izin boleh dimatikan semua).' : '';
     await send(env, chat.id, `${hi}${groupNote}\nKetik /menu kapan saja untuk melihat apa saja yang bisa dicatat.`);
     return sendMenu(env, chat.id, who === 'group' ? 'group' : who, isGroup ? 'group' : 'private');
   }

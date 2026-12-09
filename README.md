@@ -24,8 +24,10 @@ budget, each owned by 👥 Bersama, Kevin or Mey), income, Kevin's Bitcoin portf
 interest on Kevin's investments. Filled mostly from Telegram; the page is Kevin's only.
 
 **Kevin & Mey**: one bot, three paired chats (Kevin's private chat, Mey's private chat, their group with the bot).
-In the group, spending goes to Bersama pos unless clearly personal; in a private chat to the sender's own pos unless
-it says bersama / berdua. Shared spending recorded in a private chat is announced in the group (or to the partner).
+In the group and in private chats alike, spending goes to the sender's own pos unless it is clearly shared (says
+bersama / berdua / kita / patungan, or fits a Bersama pos such as Rumah): the group is only where both record.
+Shared spending recorded in a private chat is announced in the group (or to the partner). Bot in the group: make it an
+admin (any rights) or turn off Group Privacy in @BotFather, else it only sees commands there.
 Both see everything; Bitcoin / investments / portfolio are Kevin's only. A pos of the other person is never used:
 Mey's coffee goes to "Kopi & jajan Mey" if "Kopi & jajan" is Kevin's. Evening recaps go to each private chat.
 

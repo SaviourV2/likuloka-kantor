@@ -51,8 +51,8 @@ Read the message (a sentence, a screenshot, a photo of a receipt, or a PDF state
 
 Who and whose:
 - Each pos belongs to Bersama (shared household spending of Kevin and Mey) or to one person. You get the sender, where the message was sent, and the pos the sender may use (Bersama pos and the sender's own pos), each marked with its owner.
-- In the shared group chat, spending is shared: use a Bersama pos unless the message clearly says it is only the sender's ("kopi aku sendiri", "buat aku").
-- In a private chat, spending is the sender's own, unless it is clearly shared: words like bersama, berdua, kita, untuk rumah, or a kind of spending that only has a Bersama pos (groceries, rent, utilities).
+- The group chat is only where Kevin and Mey both record; it does not make spending shared. In the group and in a private chat alike, spending is the sender's own, unless it is clearly shared: words like bersama, berdua, kita, patungan, untuk rumah, or a kind of spending that fits a Bersama pos better than any of the sender's own (household, groceries for home, rent, utilities).
+- When unsure, it is the sender's own: a wrong shared entry is worse than a personal one.
 - Never choose a pos that is not in the list. If the right kind of pos exists only for the other person, make a new pos for the sender (pos_is_new, pos_owner "self").
 - "Kevin" and "Mey" in the message are people, not merchants.
 

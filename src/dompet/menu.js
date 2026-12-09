@@ -45,8 +45,9 @@ Tips: satu halaman per foto, potong bagian yang tidak perlu.`,
     text: () => `👥 <b>Bersama atau sendiri</b>
 Setiap pos punya pemilik: 👥 <b>Bersama</b>, <b>Kevin</b> atau <b>Mey</b>.
 
-• Di <b>grup</b> Kevin & Mey: masuk pos Bersama, kecuali jelas pribadi ("kopi aku sendiri 30rb").
-• Di <b>chat pribadi</b>: masuk pos sendiri, kecuali ditulis <code>bersama</code>, <code>berdua</code> atau <code>untuk rumah</code>, mis. <code>belanja dapur berdua 320rb</code>. Grup lalu diberi tahu.
+• Di <b>grup</b> maupun <b>chat pribadi</b>: pengeluaran masuk pos <b>pengirimnya</b> (pesan Kevin → pos Kevin, pesan Mey → pos Mey).
+• Masuk 👥 Bersama kalau untuk berdua: ditulis <code>bersama</code>, <code>berdua</code>, <code>kita</code>, <code>patungan</code>, atau kebutuhan rumah yang cocok dengan pos bersama (mis. 🏡 Rumah). Contoh: <code>galon 20rb</code>, <code>belanja dapur berdua 320rb</code>.
+• Dicatat bersama dari chat pribadi? Grup diberi tahu.
 • Pengeluaran bersama satu kantong (tidak dihitung siapa utang siapa).
 • Kevin dan Mey bisa melihat semua catatan; Bitcoin, investasi dan portofolio khusus Kevin.
 • Salah masuk? Tekan 🏷 Ganti pos di bawah catatan.`,

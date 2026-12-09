@@ -25,5 +25,6 @@ Kevin's office of Claude desks (mochi slimes) and the Villa & Kahuna desk. Its o
 - Dompet data stays in this repo's worker and in Kevin's and Mey's Telegram chats (private + their shared group);
   never on likuloka.com. Mey uses Telegram only; the /dompet page stays Kevin's. Kevin and Mey see each other's spending;
   Bitcoin, investments and the portfolio are Kevin's only. Shared spending is one pot (no split of who owes whom).
+  The group is only where both record: spending is the sender's own unless clearly shared (Kevin, 9 Dec).
 - Times are WITA (Asia/Makassar, UTC+8).
 - Reply to Kevin in Indonesian; code comments and docs in English.

@@ -211,7 +211,7 @@ code{font-size:12.5px;background:var(--card);border:1px solid var(--line);border
         <button class="btn" type="submit">Simpan pos</button>
         <button class="btn ghost" type="button" id="pos-cancel" hidden>Batal</button>
       </form>
-      <p class="note">Ritme menentukan budget dan grup: <b>harian</b> (makan, kopi, transport), <b>mingguan</b> (belanja dapur, hiburan), <b>bulanan</b> (tagihan, sewa, langganan). Bot memilih pos otomatis dan membuat pos baru bila perlu. <b>Milik</b>: pos 👥 Bersama untuk pengeluaran berdua (belanja dapur, sewa, listrik), atau pos pribadi Kevin / Mey. Pesan di grup Telegram masuk pos Bersama.</p>
+      <p class="note">Ritme menentukan budget dan grup: <b>harian</b> (makan, kopi, transport), <b>mingguan</b> (belanja dapur, hiburan), <b>bulanan</b> (tagihan, sewa, langganan). Bot memilih pos otomatis dan membuat pos baru bila perlu. <b>Milik</b>: pos 👥 Bersama untuk pengeluaran berdua (belanja dapur, sewa, listrik), atau pos pribadi Kevin / Mey. Di grup maupun chat pribadi, pengeluaran masuk pos pengirimnya, kecuali untuk berdua.</p>
     </div>
     <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(260px,1fr))" id="pos-columns"></div>
   </section>
@@ -509,7 +509,7 @@ function renderBot() {
   const L = ['<h2>Bot Telegram</h2>'];
   if (b.error) L.push(`<p class="err">${esc(b.error)}</p>`);
   if (b.webhook?.error) L.push(`<p class="err">Telegram tidak bisa mengirim ke Kantor: ${esc(b.webhook.error)}${b.webhook.error_at ? ' (' + new Date(b.webhook.error_at).toLocaleString('id-ID') + ')' : ''}. Biasanya karena Cloudflare Access belum punya aturan Bypass untuk <code>/tele/dompet</code>.</p>`);
-  L.push(`<p class="note">Satu bot untuk Kevin dan Mey. Di chat pribadi, pengeluaran masuk pos sendiri (kecuali ditulis "bersama"); di grup, masuk pos 👥 Bersama. Keduanya bisa melihat semua catatan; Bitcoin, investasi dan portofolio khusus Kevin. Halaman ini tetap hanya untuk Kevin.</p>`);
+  L.push(`<p class="note">Satu bot untuk Kevin dan Mey. Di grup maupun chat pribadi, pengeluaran masuk pos pengirimnya, kecuali untuk berdua (ditulis "bersama" / "berdua", atau kebutuhan rumah) → pos 👥 Bersama. Keduanya bisa melihat semua catatan; Bitcoin, investasi dan portofolio khusus Kevin. Halaman ini tetap hanya untuk Kevin.</p>`);
   const pairBlock = k => {
     if (!b.pair || b.pair.who !== k) return '';
     const link = k === 'group' ? `https://t.me/${esc(bot)}?startgroup=${esc(b.pair.code)}` : `https://t.me/${esc(bot)}?start=${esc(b.pair.code)}`;
@@ -524,7 +524,7 @@ function renderBot() {
     const who = c ? `✅ ${esc(c.name || c.title || '')}${c.username ? ' (@' + esc(c.username) + ')' : ''}${c.last_recap ? ' · rekap terakhir ' + tgl(c.last_recap) : ''}` : 'Belum tersambung';
     const needs = k === 'group' && !c && (!chats.kevin || !chats.mey) ? '<div class="small muted">Sambungkan chat pribadi Kevin dan Mey dulu, supaya bot tahu siapa yang mengirim di grup.</div>' : '';
     const privacy = k === 'group' && c && b.bot && b.bot.reads_groups === false
-      ? '<div class="err">⚠️ Bot belum bisa membaca pesan biasa di grup. Di @BotFather: <code>/setprivacy</code> → pilih bot → <b>Disable</b>, lalu keluarkan bot dari grup dan masukkan lagi.</div>' : '';
+      ? '<div class="err">⚠️ Bot belum bisa membaca pesan biasa di grup. Jadikan bot <b>admin</b> grup (Edit → Administrators → Add Admin, izin boleh dimatikan semua), atau di @BotFather: /mybots → bot → Bot Settings → Group Privacy → <b>Turn off</b>, lalu keluarkan dan masukkan lagi bot ke grup.</div>' : '';
     return `<div class="pos-item"><div class="top"><span><b>${WHO[k]}</b></span>
       <span>${c ? `<button class="linkbtn danger" data-unpair="${k}">putuskan</button>` : `<button class="btn ghost" data-pair="${k}"${b.token ? '' : ' disabled'}>Sambungkan</button>`}</span></div>
       <div class="small muted">${who}</div>${needs}${privacy}${pairBlock(k)}</div>`;
