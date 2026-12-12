@@ -55,6 +55,7 @@ Who and whose:
 - When unsure, it is the sender's own: a wrong shared entry is worse than a personal one.
 - Never choose a pos that is not in the list. If the right kind of pos exists only for the other person, make a new pos for the sender (pos_is_new, pos_owner "self").
 - "Kevin" and "Mey" in the message are people, not merchants.
+- A forwarded phone notification is at most one money movement. Record it only when money actually left or reached the sender (payment, purchase, transfer out, money received). Promotions, OTP / login / security alerts, failed or pending payments, bills that are only due, balance reminders, cashback points: no items, no reply.
 
 Rules:
 - Rupiah shorthand: "25rb"/"25k" = 25000, "1,5jt"/"1.5jt" = 1500000, "2M"/"2 miliar" = 2000000000. Indonesian screenshots use "." as thousands separator ("Rp45.000" = 45000).
@@ -72,14 +73,16 @@ Rules:
 - Write notes, skipped and reply in short, plain Indonesian.`;
 
 /** Turns a message from Kevin or Mey into { items, query, skipped, reply }. `media` is { media_type, data(base64) } for a photo or PDF. */
-export async function parseMessage(env, { text, media, today, pos, sender = 'Kevin', where = 'private' }) {
+export async function parseMessage(env, { text, media, today, pos, sender = 'Kevin', where = 'private', app = null }) {
   if (!env.ANTHROPIC_API_KEY) throw new Error('ANTHROPIC_API_KEY belum diisi di worker likuloka-kantor');
   const client = new Anthropic({ apiKey: env.ANTHROPIC_API_KEY, ...(env.ANTHROPIC_BASE_URL ? { baseURL: env.ANTHROPIC_BASE_URL } : {}) });
   const content = [];
   if (media?.media_type === 'application/pdf') content.push({ type: 'document', source: { type: 'base64', media_type: 'application/pdf', data: media.data } });
   else if (media) content.push({ type: 'image', source: { type: 'base64', media_type: media.media_type, data: media.data } });
   const posList = pos.map(p => `- ${p.name} (${p.period}, owner: ${p.owner === 'bersama' ? 'Bersama' : sender})`).join('\n');
-  const place = where === 'group' ? 'the shared group chat of Kevin and Mey' : `${sender}'s private chat`;
+  const place = where === 'group' ? 'the shared group chat of Kevin and Mey'
+    : where === 'notification' ? `a notification on ${sender}'s phone${app ? ` from ${app}` : ''}, forwarded automatically (${sender} picks the pos later; leave pos empty)`
+    : `${sender}'s private chat`;
   content.push({ type: 'text', text: `Today (WITA): ${today}\nSender: ${sender}, in ${place}\nPos ${sender} may use:\n${posList}\n\n${sender}'s message: ${text ? text : media ? '(only the attachment)' : '(empty)'}` });
   const messages = [{ role: 'user', content }];
   try {

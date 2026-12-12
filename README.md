@@ -55,6 +55,14 @@ Mey's coffee goes to "Kopi & jajan Mey" if "Kopi & jajan" is Kevin's. Evening re
 - `src/dompet/menu.js`: `/menu` (also /start, /bantuan): what can be sent (text, photos and files, shared or own,
   pos and budgets, reports, Bitcoin and investments, corrections) with a button per section and quick report buttons,
   plus a small keyboard (Menu, Hari ini, Minggu ini, Bulan ini) under the text box in private chats.
+- `src/dompet/inbox.js`: payment notifications from an iPhone Shortcut. `POST /tele/dompet/inbox?k=<key>` (under the
+  same Access bypass as the webhook), body JSON `{ "text": "...", "app": "GoPay" }` or plain text. One key per member,
+  made on /dompet (tab Bot Telegram), only its SHA-256 kept in ops_settings `dompet_telegram.inbox`. Claude reads amount
+  and shop; the row waits in `dompet_inbox` until the member taps a pos on Telegram (or Abaikan): no pos is guessed,
+  choosing it is the reflection (Kevin's choice). Same text within 15 minutes is ignored; promos / OTP are dropped.
+  `/notif` asks again for what is waiting; the evening recap counts it.
+  Shortcut: Automation (Message / Email / Transaction / app notification) → Run Immediately → Get Contents of URL,
+  POST, JSON body `text` = Shortcut Input, `app` = name.
 - `src/dompet/parse.js`: Claude reads text, photos, image files and PDF statements into expenses / income / BTC trades
   / investments / pos changes (structured output). The low-cost model reads first (more effort for images and PDFs);
   a decline, cut-off or unreadable answer is retried once on the stronger backup model (constants at the top). Screenshots are not stored; the Telegram file id is, and

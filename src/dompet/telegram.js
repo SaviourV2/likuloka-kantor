@@ -6,6 +6,7 @@
 // is only where both record. Both see everything; Bitcoin, investments and the portfolio are Kevin's only.
 import { getSetting, now, setSetting, witaDate } from '../common.js';
 import { addBtc, addTx, deleteBtc, deleteTx, ensureSchema, MEMBERS, ownerLabel, PERIOD_ID, posWithSpend, rp, savePos, saveInvest } from './db.js';
+import { inboxCallback, inboxStatus, resendPending } from './inbox.js';
 import { KEYBOARD, KEYBOARD_COMMANDS, menuMessage, sectionMessage } from './menu.js';
 import { parseMessage } from './parse.js';
 import { budgetWarnings, dailyRecap, esc, portfolio, posLine, tanggal, textBtcFrom, textIhsgFrom, textInvestFrom, textMonth, textPortoFrom, textPos, textToday, textTotals, textWeek } from './report.js';
@@ -37,6 +38,7 @@ export async function tgState(env) {
   return s;
 }
 const saveState = (env, s) => setSetting(env, KEY, s);
+export const saveTgState = saveState;
 /** Which member a Telegram user is (their private chat was paired; in a private chat the user id is the chat id). */
 const memberOf = (s, userId) => Object.keys(MEMBERS).find(k => s.chats[k] && String(s.chats[k].user_id ?? s.chats[k].id) === String(userId));
 
@@ -44,10 +46,10 @@ const COMMANDS = [
   ['menu', 'Menu: apa saja yang bisa dicatat'], ['hari', 'Pengeluaran hari ini'], ['minggu', 'Pengeluaran minggu ini'],
   ['bulan', 'Pengeluaran bulan ini'], ['pos', 'Pos & sisa budget'], ['btc', 'Harga Bitcoin (dan portofolio Kevin)'],
   ['ihsg', 'IHSG hari ini'], ['bunga', 'Bunga investasi hari ini (Kevin)'], ['porto', 'Total portofolio (Kevin)'],
-  ['batal', 'Hapus catatan terakhirku'], ['rekap', 'Rekap lengkap sekarang'],
+  ['batal', 'Hapus catatan terakhirku'], ['rekap', 'Rekap lengkap sekarang'], ['notif', 'Notifikasi yang belum diberi pos'],
 ];
 // Bump when COMMANDS changes: the next update re-sends the list to Telegram, no need to re-install the webhook.
-const COMMANDS_VERSION = 2;
+const COMMANDS_VERSION = 3;
 const setCommands = env => tg(env, 'setMyCommands', { commands: COMMANDS.map(([command, description]) => ({ command, description })) });
 
 /** Sends the menu; in a private chat it also puts the small keyboard (Menu, Hari ini …) under the text box. */
@@ -81,7 +83,7 @@ export async function setupBot(env, origin, who = 'kevin') {
 export async function status(env) {
   const s = await tgState(env);
   const out = { token: !!env.DOMPET_BOT_TOKEN, claude: !!env.ANTHROPIC_API_KEY, bot: s.bot || null, chats: s.chats, recap: s.recap !== false,
-    pair: s.pair && s.pair.until > now() ? s.pair : null };
+    pair: s.pair && s.pair.until > now() ? s.pair : null, inbox: inboxStatus(s) };
   if (env.DOMPET_BOT_TOKEN && s.bot) {
     try {
       const [w, me] = await Promise.all([tg(env, 'getWebhookInfo'), tg(env, 'getMe')]);
@@ -314,6 +316,7 @@ async function command(env, ctx, cmd) {
     bunga: 'invest', invest: 'invest', investasi: 'invest', porto: 'porto', portofolio: 'porto' };
   if (['menu', 'start', 'bantuan', 'help'].includes(cmd)) return sendMenu(env, chatId, ctx.where === 'group' ? 'group' : member, ctx.where);
   if (cmd === 'rekap') return send(env, chatId, await dailyRecap(env, witaDate(), member));
+  if (cmd === 'notif') return resendPending(env, chatId, member);
   if (cmd === 'batal') {
     const s = await tgState(env), b = s.last_batch[member];
     if (!b?.items?.length) return send(env, chatId, `Tidak ada catatan terakhir ${MEMBERS[member]} untuk dibatalkan.`);
@@ -332,11 +335,13 @@ async function removeItem(env, t, id) {
 }
 
 /** Buttons: d:<t>:<id> delete, p:<tx> choose a pos, s:<tx>:<pos> set it, x close the chooser,
- *  m:<section> menu section (m:home the overview), q:<query> a report from the menu. */
+ *  m:<section> menu section (m:home the overview), q:<query> a report from the menu,
+ *  i:<inbox id>:<pos id | in | x> the pos for a payment notification (inbox.js). */
 async function handleCallback(env, cb, { chatId, member, where }) {
   const [a, b, c] = String(cb.data || '').split(':');
   const msgId = cb.message.message_id;
   const answer = text => tg(env, 'answerCallbackQuery', { callback_query_id: cb.id, ...(text ? { text } : {}) }).catch(() => {});
+  if (a === 'i') return inboxCallback(env, cb, { chatId, member }, b, c, answer);
   if (a === 'm') {
     const m = b === 'home' ? menuMessage(where === 'group' ? 'group' : member) : sectionMessage(b, member);
     await answer();

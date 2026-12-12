@@ -7,6 +7,7 @@ import { body, cleanText, getSetting, json, missingReports, now, setSetting, wit
 import { villaCards, villaStatus } from './villa.js';
 import { dompetApi } from './dompet/api.js';
 import { sendDailyRecap, handleWebhook, WEBHOOK_PATH } from './dompet/telegram.js';
+import { handleInbox, INBOX_PATH } from './dompet/inbox.js';
 import { portfolio } from './dompet/report.js';
 import { snapshotPrices } from './dompet/market.js';
 
@@ -103,6 +104,8 @@ export default {
       // Telegram's webhook for the Dompet bot comes without an Access token: it is checked by its secret header and
       // paired chat instead (src/dompet/telegram.js). Cloudflare Access needs a Bypass rule for this path (README).
       if (p === WEBHOOK_PATH && m === 'POST') return handleWebhook(req, env, ctx);
+      // Payment notifications from an iPhone Shortcut: checked by the member's secret key (src/dompet/inbox.js).
+      if (p === INBOX_PATH && m === 'POST') return handleInbox(req, env, ctx, url);
       const a = await checkAccess(req, env), who = a.who;
       if (!who || !canSeeKantor(who, env)) {
         const why = a.why || 'email ini tidak terdaftar untuk Kantor';

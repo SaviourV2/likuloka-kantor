@@ -102,6 +102,17 @@ Khusus Kevin. Mey bisa melihat harga Bitcoin (/btc) dan IHSG (/ihsg).` : `₿ <b
 
 Lihat: /btc /bunga /porto`,
   },
+  notif: {
+    button: '🔔 Notifikasi otomatis',
+    text: () => `🔔 <b>Notifikasi otomatis dari HP</b>
+Shortcut di iPhone bisa meneruskan notifikasi pembayaran (GoPay, DANA, BCA, ShopeePay, SMS bank, e-mail bukti transaksi, Wallet) ke Dompet.
+
+• Bot lalu bertanya di chat pribadi: <b>masuk pos mana?</b> Pilih pos (termasuk 👥 Bersama), atau <b>Abaikan</b> untuk top-up / transfer ke rekening sendiri.
+• Tidak ada yang tercatat sebelum dipilih: memilih pos sendiri adalah bagian dari refleksi.
+• Promo, kode OTP dan notifikasi login diabaikan otomatis.
+• /notif: tampilkan lagi yang belum diberi pos. Rekap malam juga mengingatkan.
+• Alamat Shortcut dibuat Kevin di halaman Dompet (tab Bot Telegram), satu untuk Kevin dan satu untuk Mey.`,
+  },
   koreksi: {
     button: '✏️ Koreksi & hapus',
     text: who => `✏️ <b>Koreksi & hapus</b>
@@ -130,6 +141,7 @@ Kirim teks, foto struk / screenshot, atau PDF. Pilih bagian di bawah untuk conto
 🏷 Pos & budget: buat pos, atur budget
 📊 Laporan: /hari /minggu /bulan /pos /rekap
 ₿ Bitcoin & investasi${who === 'mey' ? ' (khusus Kevin)' : ''}
+🔔 Notifikasi otomatis dari HP: /notif
 ✏️ Koreksi: hapus, ganti pos, /batal
 
 Laporan cepat:`,

@@ -500,6 +500,7 @@ function renderInvest() {
   if (D.porto_history.length >= 2) lineChart($('#porto-chart'), D.porto_history, { fmt: v => rupiah(v) });
 }
 
+const inboxUrls = {}; // a new Shortcut address, shown once right after it is made
 function renderBot() {
   const b = D.bot || {}, chats = b.chats || {}, chip = $('#bot-chip'), bot = b.bot?.username;
   const keys = ['kevin', 'mey', 'group'], n = keys.filter(k => chats[k]).length;
@@ -529,6 +530,22 @@ function renderBot() {
       <span>${c ? `<button class="linkbtn danger" data-unpair="${k}">putuskan</button>` : `<button class="btn ghost" data-pair="${k}"${b.token ? '' : ' disabled'}>Sambungkan</button>`}</span></div>
       <div class="small muted">${who}</div>${needs}${privacy}${pairBlock(k)}</div>`;
   }).join('') + '</div>');
+  const inbox = b.inbox || {};
+  L.push(`<h2 style="margin-top:18px">📲 Notifikasi otomatis (iPhone Shortcut)</h2>
+    <p class="note">Shortcut di HP mengirim notifikasi pembayaran (GoPay, DANA, BCA, ShopeePay, SMS, e-mail, Wallet) ke alamat rahasia di bawah. Bot lalu bertanya di Telegram: <b>masuk pos mana?</b> Tidak ada yang tercatat sebelum dipilih. Alamat Mey: buat di sini, lalu kirim ke Mey.</p>
+    <div class="pos-list">` + ['kevin', 'mey'].map(k => {
+      const v = inbox[k], name = k === 'kevin' ? 'Kevin' : 'Mey';
+      const info = v ? `Aktif sejak ${tgl(v.at.slice(0, 10))} · ${v.last_at ? `terakhir dipakai ${new Date(v.last_at).toLocaleString('id-ID', { dateStyle: 'short', timeStyle: 'short' })} · ${v.count} notifikasi` : 'belum pernah dipakai'}` : 'Belum ada alamat';
+      const shown = inboxUrls[k] ? `<div class="small" style="margin-top:8px">Alamat baru ${name} (hanya ditampilkan sekali, simpan di Shortcut):</div>
+        <div class="row" style="flex-wrap:nowrap"><input readonly value="${esc(inboxUrls[k])}" id="inbox-url-${k}" style="font-size:12px"><button class="btn ghost" data-copy="${k}">Salin</button></div>` : '';
+      return `<div class="pos-item"><div class="top"><span><b>${name}</b></span><span>${v ? `<button class="linkbtn" data-inbox="${k}">buat alamat baru</button> · <button class="linkbtn danger" data-inbox-drop="${k}">matikan</button>` : `<button class="btn ghost" data-inbox="${k}"${b.token ? '' : ' disabled'}>Buat alamat</button>`}</span></div>
+        <div class="small muted">${info}</div>${shown}</div>`;
+    }).join('') + `</div>
+    <details style="margin-top:10px"><summary class="small">Cara membuat Shortcut di iPhone</summary><ol class="steps">
+      <li>App <b>Shortcuts</b> → <b>Automation</b> → <b>+</b> → pilih pemicu: <b>Message</b> (SMS bank), <b>Email</b> (bukti transaksi dari GoPay, BCA, Shopee …), <b>Transaction</b> (kartu di Wallet), atau notifikasi aplikasi kalau iPhone menyediakannya.</li>
+      <li>Pilih <b>Run Immediately</b> dan matikan <b>Notify When Run</b>.</li>
+      <li>Tambah aksi <b>Get Contents of URL</b>: URL = alamat di atas · Method <b>POST</b> · Request Body <b>JSON</b> · kunci <code>text</code> (Text) = isi pesan / e-mail / transaksi (ketuk variabel <i>Shortcut Input</i>) · kunci <code>app</code> (Text) = mis. <code>GoPay</code>.</li>
+      <li>Coba: buat Shortcut biasa dengan aksi yang sama dan teks <code>Pembayaran Rp45.000 ke Warung Bu Sri berhasil</code>, jalankan, lalu lihat Telegram.</li></ol></details>`);
   if (n) L.push(`<div class="row" style="justify-content:flex-start;margin-top:14px">
       <label style="flex-direction:row;align-items:center;gap:8px;font-size:14px;color:var(--fg)"><input type="checkbox" id="recap-on" style="width:auto"${b.recap ? ' checked' : ''}> Rekap tiap malam 21:00 WITA (ke chat pribadi Kevin dan Mey)</label>
       <button class="btn ghost" id="bot-test"${chats.kevin ? '' : ' disabled'}>Kirim rekap Kevin sekarang</button><button class="btn ghost" id="bot-webhook">Pasang ulang webhook</button></div>`);
@@ -544,6 +561,16 @@ function renderBot() {
   $('#bot-webhook')?.addEventListener('click', e => { e.target.disabled = true; act({ action: 'bot_webhook' }, 'Webhook dipasang ulang').finally(() => { e.target.disabled = false; }); });
   $$('#bot-card [data-unpair]').forEach(x => x.addEventListener('click', () => confirm(`Putuskan ${WHO[x.dataset.unpair]} dari Dompet?`) && act({ action: 'bot_unpair', who: x.dataset.unpair }, 'Diputus')));
   $('#bot-test')?.addEventListener('click', () => act({ action: 'bot_test' }, 'Rekap dikirim ke Telegram Kevin'));
+  $$('#bot-card [data-inbox]').forEach(x => x.addEventListener('click', async () => {
+    const who = x.dataset.inbox;
+    if (inbox[who] && !confirm('Buat alamat baru? Alamat lama di Shortcut berhenti bekerja.')) return;
+    const d = await act({ action: 'inbox_key', who }, 'Alamat dibuat'); if (d?.url) { inboxUrls[who] = d.url; renderBot(); }
+  }));
+  $$('#bot-card [data-inbox-drop]').forEach(x => x.addEventListener('click', () => confirm('Matikan alamat ini? Shortcut yang memakainya berhenti bekerja.') && act({ action: 'inbox_drop', who: x.dataset.inboxDrop }, 'Alamat dimatikan')));
+  $$('#bot-card [data-copy]').forEach(x => x.addEventListener('click', async () => {
+    const el = $('#inbox-url-' + x.dataset.copy); el.select();
+    try { await navigator.clipboard.writeText(el.value); toast('Alamat disalin'); } catch { toast('Pilih dan salin manual'); }
+  }));
   $('#recap-on')?.addEventListener('change', e => act({ action: 'bot_recap', on: e.target.checked }, e.target.checked ? 'Rekap malam aktif' : 'Rekap malam mati'));
 }
 
