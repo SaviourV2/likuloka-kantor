@@ -10,6 +10,10 @@ import { budgetWarnings, esc, posLine, tanggal, textTotals } from './report.js';
 import { saveTgState, send, tg, tgState } from './telegram.js';
 
 export const INBOX_PATH = '/tele/dompet/inbox';
+// Notifications that do not name their app: their title says which one it is.
+const APP_HINTS = [
+  [/^Financial Diary\b/i, 'BCA'],   // myBCA: "Financial Diary / You spent IDR 50,000.00 at Shopping."
+];
 
 const sha256 = async t => [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t)))].map(b => b.toString(16).padStart(2, '0')).join('');
 const randomKey = () => btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(24)))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
@@ -42,8 +46,8 @@ export async function handleInbox(req, env, ctx, url) {
   const type = req.headers.get('content-type') || '';
   if (type.includes('json')) d = await req.json().catch(() => ({}));
   else d = { text: await req.text().catch(() => '') };
-  const app = cleanText(d.app, 40) || null;
   const text = String([d.title, d.text ?? d.body ?? d.message].filter(Boolean).join('\n')).slice(0, 3000).trim();
+  const app = cleanText(d.app, 40) || APP_HINTS.find(([re]) => re.test(text))?.[1] || null;
   if (text.length < 4) return json({ ok: true, skipped: 'kosong' });
   s.inbox[member].last_at = now(); s.inbox[member].count = (s.inbox[member].count || 0) + 1;
   await saveTgState(env, s);
