@@ -2,10 +2,11 @@
 // bot, because a webhook bot cannot also be read with getUpdates). Telegram posts updates to /tele/dompet; the request
 // must carry the secret header set at setWebhook. Three chats can be paired with one-time codes from /dompet:
 // Kevin's private chat, Mey's private chat and their shared group (Kevin, Mey and the bot). Anyone else is ignored.
-// In the group, spending is shared ('bersama') unless clearly personal; in a private chat it is the sender's own
-// unless clearly shared. Both see everything; Bitcoin, investments and the portfolio are Kevin's only.
+// In the group and in a private chat alike, spending is the sender's own unless clearly shared ('bersama'): the group
+// is only where both record. Both see everything; Bitcoin, investments and the portfolio are Kevin's only.
 import { getSetting, now, setSetting, witaDate } from '../common.js';
 import { addBtc, addTx, deleteBtc, deleteTx, ensureSchema, MEMBERS, ownerLabel, PERIOD_ID, posWithSpend, rp, savePos, saveInvest } from './db.js';
+import { inboxCallback, inboxStatus, resendPending } from './inbox.js';
 import { KEYBOARD, KEYBOARD_COMMANDS, menuMessage, sectionMessage } from './menu.js';
 import { parseMessage } from './parse.js';
 import { budgetWarnings, dailyRecap, esc, portfolio, posLine, tanggal, textBtcFrom, textIhsgFrom, textInvestFrom, textMonth, textPortoFrom, textPos, textToday, textTotals, textWeek } from './report.js';
@@ -37,6 +38,7 @@ export async function tgState(env) {
   return s;
 }
 const saveState = (env, s) => setSetting(env, KEY, s);
+export const saveTgState = saveState;
 /** Which member a Telegram user is (their private chat was paired; in a private chat the user id is the chat id). */
 const memberOf = (s, userId) => Object.keys(MEMBERS).find(k => s.chats[k] && String(s.chats[k].user_id ?? s.chats[k].id) === String(userId));
 
@@ -44,10 +46,10 @@ const COMMANDS = [
   ['menu', 'Menu: apa saja yang bisa dicatat'], ['hari', 'Pengeluaran hari ini'], ['minggu', 'Pengeluaran minggu ini'],
   ['bulan', 'Pengeluaran bulan ini'], ['pos', 'Pos & sisa budget'], ['btc', 'Harga Bitcoin (dan portofolio Kevin)'],
   ['ihsg', 'IHSG hari ini'], ['bunga', 'Bunga investasi hari ini (Kevin)'], ['porto', 'Total portofolio (Kevin)'],
-  ['batal', 'Hapus catatan terakhirku'], ['rekap', 'Rekap lengkap sekarang'],
+  ['batal', 'Hapus catatan terakhirku'], ['rekap', 'Rekap lengkap sekarang'], ['notif', 'Notifikasi yang belum diberi pos'],
 ];
 // Bump when COMMANDS changes: the next update re-sends the list to Telegram, no need to re-install the webhook.
-const COMMANDS_VERSION = 2;
+const COMMANDS_VERSION = 3;
 const setCommands = env => tg(env, 'setMyCommands', { commands: COMMANDS.map(([command, description]) => ({ command, description })) });
 
 /** Sends the menu; in a private chat it also puts the small keyboard (Menu, Hari ini …) under the text box. */
@@ -77,15 +79,18 @@ export async function setupBot(env, origin, who = 'kevin') {
 }
 
 /** What /dompet shows about the bot: paired chats, webhook health (Access blocking it shows here), pairing code,
- *  and whether the bot can read ordinary group messages (BotFather's Group Privacy must be off for the group). */
+ *  and whether the bot can read ordinary group messages (Group Privacy off in BotFather, or the bot is a group admin). */
 export async function status(env) {
   const s = await tgState(env);
   const out = { token: !!env.DOMPET_BOT_TOKEN, claude: !!env.ANTHROPIC_API_KEY, bot: s.bot || null, chats: s.chats, recap: s.recap !== false,
-    pair: s.pair && s.pair.until > now() ? s.pair : null };
+    pair: s.pair && s.pair.until > now() ? s.pair : null, inbox: inboxStatus(s) };
   if (env.DOMPET_BOT_TOKEN && s.bot) {
     try {
       const [w, me] = await Promise.all([tg(env, 'getWebhookInfo'), tg(env, 'getMe')]);
-      out.bot = { ...s.bot, reads_groups: !!me.can_read_all_group_messages };
+      let reads = !!me.can_read_all_group_messages;
+      // An admin bot gets every group message even with Group Privacy on.
+      if (!reads && s.chats.group) reads = await tg(env, 'getChatMember', { chat_id: s.chats.group.id, user_id: me.id }).then(m => m.status === 'administrator').catch(() => false);
+      out.bot = { ...s.bot, reads_groups: reads };
       out.webhook = { url: w.url, pending: w.pending_update_count, error: w.last_error_message || null, error_at: w.last_error_date ? new Date(w.last_error_date * 1000).toISOString() : null };
     } catch (e) { out.webhook = { error: e.message }; }
   }
@@ -173,9 +178,9 @@ async function handleUpdate(env, u) {
     s.chats[who] = isGroup ? { id: chat.id, title: chat.title || 'Grup', at: now() }
       : { id: chat.id, user_id: from.id, name: [from.first_name, from.last_name].filter(Boolean).join(' '), username: from.username || null, at: now() };
     delete s.pair; s.seen = [...(s.seen || []), u.update_id].slice(-50); await saveState(env, s);
-    const hi = who === 'group' ? '✅ Grup ini tersambung sebagai grup bersama Kevin & Mey. Pengeluaran yang dikirim di sini masuk pos 👥 Bersama.'
+    const hi = who === 'group' ? '✅ Grup ini tersambung sebagai grup Kevin & Mey. Pengeluaran yang dikirim di sini masuk pos pengirimnya, kecuali untuk berdua (ditulis "bersama" / "berdua", atau kebutuhan rumah) → pos 👥 Bersama.'
       : `✅ Dompet tersambung untuk ${MEMBERS[who]}.`;
-    const groupNote = who === 'group' && !s.bot?.reads_groups ? '\n\n⚠️ Bot belum bisa membaca pesan biasa di grup. Di @BotFather: /setprivacy → pilih bot → Disable, lalu keluarkan dan masukkan lagi bot ke grup.' : '';
+    const groupNote = who === 'group' && !s.bot?.reads_groups ? '\n\n⚠️ Kalau bot belum membalas pesan biasa di grup: jadikan bot admin grup (Edit → Administrators → Add Admin; izin boleh dimatikan semua).' : '';
     await send(env, chat.id, `${hi}${groupNote}\nKetik /menu kapan saja untuk melihat apa saja yang bisa dicatat.`);
     return sendMenu(env, chat.id, who === 'group' ? 'group' : who, isGroup ? 'group' : 'private');
   }
@@ -311,6 +316,7 @@ async function command(env, ctx, cmd) {
     bunga: 'invest', invest: 'invest', investasi: 'invest', porto: 'porto', portofolio: 'porto' };
   if (['menu', 'start', 'bantuan', 'help'].includes(cmd)) return sendMenu(env, chatId, ctx.where === 'group' ? 'group' : member, ctx.where);
   if (cmd === 'rekap') return send(env, chatId, await dailyRecap(env, witaDate(), member));
+  if (cmd === 'notif') return resendPending(env, chatId, member);
   if (cmd === 'batal') {
     const s = await tgState(env), b = s.last_batch[member];
     if (!b?.items?.length) return send(env, chatId, `Tidak ada catatan terakhir ${MEMBERS[member]} untuk dibatalkan.`);
@@ -329,11 +335,13 @@ async function removeItem(env, t, id) {
 }
 
 /** Buttons: d:<t>:<id> delete, p:<tx> choose a pos, s:<tx>:<pos> set it, x close the chooser,
- *  m:<section> menu section (m:home the overview), q:<query> a report from the menu. */
+ *  m:<section> menu section (m:home the overview), q:<query> a report from the menu,
+ *  i:<inbox id>:<pos id | in | x> the pos for a payment notification (inbox.js). */
 async function handleCallback(env, cb, { chatId, member, where }) {
   const [a, b, c] = String(cb.data || '').split(':');
   const msgId = cb.message.message_id;
   const answer = text => tg(env, 'answerCallbackQuery', { callback_query_id: cb.id, ...(text ? { text } : {}) }).catch(() => {});
+  if (a === 'i') return inboxCallback(env, cb, { chatId, member }, b, c, answer);
   if (a === 'm') {
     const m = b === 'home' ? menuMessage(where === 'group' ? 'group' : member) : sectionMessage(b, member);
     await answer();

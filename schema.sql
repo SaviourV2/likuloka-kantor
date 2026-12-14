@@ -96,3 +96,23 @@ CREATE TABLE IF NOT EXISTS dompet_prices (
   close  REAL NOT NULL,
   PRIMARY KEY (date, symbol)
 );
+-- Payment notifications sent in by an iPhone Shortcut (POST /tele/dompet/inbox?k=<member key>). Nothing is recorded
+-- until the member picks a pos on Telegram: choosing the category is the moment of reflection (Kevin, 12 Dec).
+CREATE TABLE IF NOT EXISTS dompet_inbox (
+  id         INTEGER PRIMARY KEY AUTOINCREMENT,
+  member     TEXT NOT NULL,                      -- kevin | mey
+  app        TEXT,                               -- GoPay, BCA, SMS ... as the Shortcut says
+  raw        TEXT NOT NULL,                      -- notification text as received
+  kind       TEXT NOT NULL DEFAULT 'expense',    -- expense | income
+  date       TEXT NOT NULL,
+  amount     INTEGER NOT NULL,
+  merchant   TEXT,
+  note       TEXT,
+  account    TEXT,
+  status     TEXT NOT NULL DEFAULT 'pending',    -- pending | recorded | ignored
+  tx_id      INTEGER,                            -- dompet_tx.id once recorded
+  tg_msg     INTEGER,                            -- the Telegram message with the pos buttons
+  created_at TEXT NOT NULL,
+  decided_at TEXT
+);
+CREATE INDEX IF NOT EXISTS dompet_inbox_member ON dompet_inbox (member, status);

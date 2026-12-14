@@ -45,8 +45,9 @@ Tips: satu halaman per foto, potong bagian yang tidak perlu.`,
     text: () => `👥 <b>Bersama atau sendiri</b>
 Setiap pos punya pemilik: 👥 <b>Bersama</b>, <b>Kevin</b> atau <b>Mey</b>.
 
-• Di <b>grup</b> Kevin & Mey: masuk pos Bersama, kecuali jelas pribadi ("kopi aku sendiri 30rb").
-• Di <b>chat pribadi</b>: masuk pos sendiri, kecuali ditulis <code>bersama</code>, <code>berdua</code> atau <code>untuk rumah</code>, mis. <code>belanja dapur berdua 320rb</code>. Grup lalu diberi tahu.
+• Di <b>grup</b> maupun <b>chat pribadi</b>: pengeluaran masuk pos <b>pengirimnya</b> (pesan Kevin → pos Kevin, pesan Mey → pos Mey).
+• Masuk 👥 Bersama kalau untuk berdua: ditulis <code>bersama</code>, <code>berdua</code>, <code>kita</code>, <code>patungan</code>, atau kebutuhan rumah yang cocok dengan pos bersama (mis. 🏡 Rumah). Contoh: <code>galon 20rb</code>, <code>belanja dapur berdua 320rb</code>.
+• Dicatat bersama dari chat pribadi? Grup diberi tahu.
 • Pengeluaran bersama satu kantong (tidak dihitung siapa utang siapa).
 • Kevin dan Mey bisa melihat semua catatan; Bitcoin, investasi dan portofolio khusus Kevin.
 • Salah masuk? Tekan 🏷 Ganti pos di bawah catatan.`,
@@ -101,6 +102,17 @@ Khusus Kevin. Mey bisa melihat harga Bitcoin (/btc) dan IHSG (/ihsg).` : `₿ <b
 
 Lihat: /btc /bunga /porto`,
   },
+  notif: {
+    button: '🔔 Notifikasi otomatis',
+    text: () => `🔔 <b>Notifikasi otomatis dari HP</b>
+Shortcut di iPhone bisa meneruskan notifikasi pembayaran (GoPay, DANA, BCA, ShopeePay, SMS bank, e-mail bukti transaksi, Wallet) ke Dompet.
+
+• Bot lalu bertanya di chat pribadi: <b>masuk pos mana?</b> Pilih pos (termasuk 👥 Bersama), atau <b>Abaikan</b> untuk top-up / transfer ke rekening sendiri.
+• Tidak ada yang tercatat sebelum dipilih: memilih pos sendiri adalah bagian dari refleksi.
+• Promo, kode OTP dan notifikasi login diabaikan otomatis.
+• /notif: tampilkan lagi yang belum diberi pos. Rekap malam juga mengingatkan.
+• Alamat Shortcut dibuat Kevin di halaman Dompet (tab Bot Telegram), satu untuk Kevin dan satu untuk Mey.`,
+  },
   koreksi: {
     button: '✏️ Koreksi & hapus',
     text: who => `✏️ <b>Koreksi & hapus</b>
@@ -129,6 +141,7 @@ Kirim teks, foto struk / screenshot, atau PDF. Pilih bagian di bawah untuk conto
 🏷 Pos & budget: buat pos, atur budget
 📊 Laporan: /hari /minggu /bulan /pos /rekap
 ₿ Bitcoin & investasi${who === 'mey' ? ' (khusus Kevin)' : ''}
+🔔 Notifikasi otomatis dari HP: /notif
 ✏️ Koreksi: hapus, ganti pos, /batal
 
 Laporan cepat:`,

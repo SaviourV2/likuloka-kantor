@@ -3,6 +3,7 @@ import { body, json, witaDate } from '../common.js';
 import { addBtc, addTx, deleteBtc, deleteTx, ensureSchema, listTx, posWithSpend, saveInvest, savePos, series, totals, updateTx } from './db.js';
 import { addDays } from './invest.js';
 import { dailyRecap, portfolio } from './report.js';
+import { dropInboxKey, newInboxKey } from './inbox.js';
 import { send, setRecap, setupBot, status, telegramFile, tgState, unpair } from './telegram.js';
 
 export async function dompetApi(req, env, url) {
@@ -53,6 +54,8 @@ export async function dompetApi(req, env, url) {
         case 'inv_close': await env.DB.prepare('UPDATE dompet_invest SET closed_at = ? WHERE id = ?').bind(d.reopen ? null : (d.date || today) + 'T00:00:00Z', Number(d.id)).run(); return json({ ok: true });
         case 'inv_delete': await env.DB.prepare('DELETE FROM dompet_invest WHERE id = ?').bind(Number(d.id)).run(); return json({ ok: true });
         case 'bot_setup': return json({ ok: true, bot: await setupBot(env, url.origin, d.who || 'kevin') });
+        case 'inbox_key': return json({ ok: true, url: await newInboxKey(env, d.who, url.origin), bot: await status(env) });
+        case 'inbox_drop': await dropInboxKey(env, d.who); return json({ ok: true, bot: await status(env) });
         case 'bot_webhook': return json({ ok: true, bot: await setupBot(env, url.origin, null) });
         case 'bot_unpair': await unpair(env, d.who); return json({ ok: true, bot: await status(env) });
         case 'bot_recap': await setRecap(env, d.on); return json({ ok: true, bot: await status(env) });

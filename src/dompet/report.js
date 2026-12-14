@@ -155,6 +155,8 @@ export async function dailyRecap(env, today = witaDate(), member = 'kevin') {
   const L = [`🌙 <b>Rekap Dompet ${MEMBERS[member] || ''}</b>`.replace(' </b>', '</b>'), '', todayText];
   const warns = budgetWarnings(pos);
   if (warns.length) L.push('', ...warns);
+  const waiting = await env.DB.prepare("SELECT COUNT(*) AS n, COALESCE(SUM(amount), 0) AS s FROM dompet_inbox WHERE member = ? AND status = 'pending'").bind(member).first().catch(() => null);
+  if (waiting?.n) L.push('', `🔔 ${waiting.n} notifikasi belum diberi pos (${rp(waiting.s)}). Ketik /notif.`);
   if (member === 'kevin') L.push('', textBtcFrom(p), '', textIhsgFrom(p), '', textInvestFrom(p), '', textPortoFrom(p));
   else L.push('', textBtcFrom(p, { holdings: false }), '', textIhsgFrom(p));
   const dow = new Date(today + 'T00:00:00Z').getUTCDay();
